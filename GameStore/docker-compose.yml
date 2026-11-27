@@ -1,0 +1,43 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: gamestore-postgres
+    environment:
+      POSTGRES_DB: ${DB_NAME:-gamestore}
+      POSTGRES_USER: ${DB_USER:-gamestore}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-gamestore}
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-gamestore} -d ${DB_NAME:-gamestore}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - gamestore-net
+
+  app:
+    build: .
+    image: gamestore:latest
+    container_name: gamestore-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-gamestore}
+      DB_USER: ${DB_USER:-gamestore}
+      DB_PASSWORD: ${DB_PASSWORD:-gamestore}
+      JWT_SECRET: ${JWT_SECRET:-404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
+    ports:
+      - "8080:8080"
+    networks:
+      - gamestore-net
+
+volumes:
+  pgdata:
+
+networks:
+  gamestore-net:
+    driver: bridge
